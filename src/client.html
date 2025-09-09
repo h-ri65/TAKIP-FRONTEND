@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Client Dashboard - Tasks</title>
+    <style>
+        body { margin: 0; font-family: Arial, sans-serif; background: #eef2f7; }
+        header { background: #2c3e50; color: white; padding: 15px; text-align: center; }
+        .content { padding: 20px; }
+        h2 { color: #2c3e50; }
+        table {
+          width: 100%; border-collapse: collapse; margin-top: 15px;
+          background: #fff; border-radius: 8px; overflow: hidden;
+          box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        th, td { padding: 12px 15px; border: 1px solid #ddd; text-align: left; }
+        th { background: #2980b9; color: white; }
+        tr:nth-child(even) { background: #f9f9f9; }
+        .logout-btn {
+          margin-top: 15px; background: #e74c3c; border: none;
+          color: white; padding: 10px 15px; border-radius: 5px;
+          cursor: pointer; transition: background 0.2s;
+        }
+        .logout-btn:hover { background: #c0392b; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>Client Dashboard</h1>
+</header>
+
+<div class="content">
+    <h2>My Tasks</h2>
+    <div id="dataContainer">Loading tasks...</div>
+    <button class="logout-btn" onclick="logout()">Logout</button>
+</div>
+
+<script>
+    const BASE_URL = "http://localhost:8081";
+    const username = localStorage.getItem("username");
+    const password = localStorage.getItem("password");
+
+    function getAuthHeaders() {
+      const headers = new Headers();
+      headers.set("Authorization", "Basic " + btoa(username + ":" + password));
+      headers.set("Content-Type", "application/json");
+      return headers;
+    }
+
+    async function loadTasks() {
+      try {
+        const res = await fetch(`${BASE_URL}/tasks`, { headers: getAuthHeaders() });
+        if (!res.ok) throw new Error("Failed to fetch tasks");
+        const data = await res.json();
+
+        if (!Array.isArray(data) || data.length === 0) {
+          document.getElementById("dataContainer").innerHTML = "<p>No tasks found</p>";
+          return;
+        }
+
+        let table = "<table><thead><tr>";
+        const keys = Object.keys(data[0]);
+        keys.forEach(k => { table += `<th>${k}</th>`; });
+        table += "</tr></thead><tbody>";
+
+        data.forEach(row => {
+          table += "<tr>";
+          keys.forEach(k => { table += `<td>${row[k]}</td>`; });
+          table += "</tr>";
+        });
+
+        table += "</tbody></table>";
+        document.getElementById("dataContainer").innerHTML = table;
+
+      } catch (err) {
+        document.getElementById("dataContainer").innerHTML =
+          `<p style="color:red;">${err.message}</p>`;
+      }
+    }
+
+    function logout() {
+      localStorage.removeItem("username");
+      localStorage.removeItem("password");
+      window.location.href = "login.html";
+    }
+
+    // Load tasks on page load
+    loadTasks();
+</script>
+
+</body>
+</html>

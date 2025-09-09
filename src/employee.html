@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Employee Dashboard</title>
+  <style>
+    body { margin: 0; font-family: Arial, sans-serif; background: #f5f7fa; display: flex; }
+    .sidebar { width: 220px; background: #2c3e50; color: white; height: 100vh; padding: 20px; }
+    .sidebar h2 { text-align: center; margin-bottom: 30px; }
+    .sidebar button {
+      display: block; width: 100%; padding: 10px; margin-bottom: 10px;
+      background: #34495e; border: none; color: white; text-align: left;
+      border-radius: 5px; cursor: pointer; transition: background 0.2s;
+    }
+    .sidebar button:hover { background: #1abc9c; }
+    .content { flex: 1; padding: 20px; }
+    h2 { color: #333; }
+    table {
+      width: 100%; border-collapse: collapse; margin-top: 15px;
+      background: #fff; border-radius: 8px; overflow: hidden;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+    th, td { padding: 12px 15px; border: 1px solid #ddd; text-align: left; }
+    th { background: #3498db; color: white; }
+    tr:nth-child(even) { background: #f9f9f9; }
+    .password-section { margin-top: 20px; padding: 15px; background: #fff; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+    .password-section input { padding: 8px; width: 100%; margin-bottom: 10px; border-radius: 5px; border: 1px solid #ccc; }
+    .password-section button { padding: 8px 12px; background: #3498db; color: white; border: none; border-radius: 5px; cursor: pointer; }
+    .password-section button:hover { background: #2980b9; }
+    .message { margin-top: 10px; font-size: 14px; }
+  </style>
+</head>
+<body>
+
+<div class="sidebar">
+  <h2>Employee Panel</h2>
+  <button onclick="loadSection('profile')">Profile</button>
+  <button onclick="loadSection('tasks')">My Tasks</button>
+  <button onclick="loadSection('feedback')">My Feedback</button>
+  <button onclick="logout()">Logout</button>
+</div>
+
+<div class="content">
+  <h2 id="sectionTitle">Welcome back, Employee!</h2>
+  <div id="dataContainer">Select an option from the sidebar.</div>
+</div>
+
+<script>
+  const BASE_URL = "http://localhost:8081";
+  const username = localStorage.getItem("username");
+  const password = localStorage.getItem("password");
+
+  function getAuthHeaders() {
+    const headers = new Headers();
+    headers.set("Authorization", "Basic " + btoa(username + ":" + password));
+    headers.set("Content-Type", "application/json");
+    return headers;
+  }
+
+  async function loadSection(type) {
+    document.getElementById("sectionTitle").innerText = type.charAt(0).toUpperCase() + type.slice(1);
+    document.getElementById("dataContainer").innerHTML = "Loading...";
+
+    try {
+      let url = "";
+      if (type === "profile") url = `${BASE_URL}/users/me`;
+      if (type === "tasks") url = `${BASE_URL}/tasks/my`;
+      if (type === "feedback") url = `${BASE_URL}/feedback/my`;
+
+      const res = await fetch(url, { headers: getAuthHeaders() });
+      if (!res.ok) throw new Error("Failed to fetch " + type);
+      const data = await res.json();
+
+      if (type === "profile") {
+        renderProfile(data);
+      } else {
+        renderTable(data);
+      }
+    } catch (err) {
+      document.getElementById("dataContainer").innerHTML = `<p style="color:red;">${err.message}</p>`;
+    }
+  }
+
+  function renderProfile(user) {
+    let html = `
+      <p><b>ID:</b> ${user.id}</p>
+      <p><b>Username:</b> ${user.username}</p>
+      <p><b>Role:</b> ${user.role}</p>
+
+      <div class="password-section">
+        <h3>Change Password</h3>
+        <input type="password" id="newPassword" placeholder="Enter new password">
+        <button onclick="updatePassword()">Update Password</button>
+        <p id="passwordMessage" class="message"></p>
+      </div>
+    `;
+    document.getElementById("dataContainer").innerHTML = html;
+  }
+
+  function renderTable(data) {
+    if (!Array.isArray(data) || data.length === 0) {
+      document.getElementById("dataContainer").innerHTML = "<p>No records found</p>";
+      return;
+    }
+
+    let table = "<table><thead><tr>";
+    const keys = Object.keys(data[0]);
+    keys.forEach(k => table += `<th>${k}</th>`);
+    table += "</tr></thead><tbody>";
+
+    data.forEach(row => {
+      table += "<tr>";
+      keys.forEach(k => {
+        if (typeof row[k] === "object" && row[k] !== null) {
+          table += `<td>${JSON.stringify(row[k])}</td>`;
+        } else {
+          table += `<td>${row[k]}</td>`;
+        }
+      });
+      table += "</tr>";
+    });
+
+    table += "</tbody></table>";
+    document.getElementById("dataContainer").innerHTML = table;
+  }
+
+  async function updatePassword() {
+    const newPass = document.getElementById("newPassword").value;
+    if (!newPass) {
+      document.getElementById("passwordMessage").textContent = "⚠ Please enter a new password.";
+      return;
+    }
+
+    try {
+      const res = await fetch(`${BASE_URL}/users/me/password`, {
+        method: "PUT",
+        headers: getAuthHeaders(),
+        body: JSON.stringify(newPass)
+      });
+      if (!res.ok) throw new Error("Failed to update password");
+      document.getElementById("passwordMessage").textContent = "✅ Password updated successfully!";
+      localStorage.setItem("password", newPass); // update stored password
+      document.getElementById("newPassword").value = "";
+    } catch (err) {
+      document.getElementById("passwordMessage").textContent = "❌ " + err.message;
+    }
+  }
+
+  function logout() {
+    localStorage.removeItem("username");
+    localStorage.removeItem("password");
+    window.location.href = "login.html";
+  }
+</script>
+
+</body>
+</html>
